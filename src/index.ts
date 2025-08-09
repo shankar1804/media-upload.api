@@ -1,18 +1,69 @@
-import fastify from 'fastify'
+import fastify from 'fastify';
+import swagger from '@fastify/swagger';
+import swaggerUi from '@fastify/swagger-ui';
+import routes from './routes';
 
-const server = fastify()
+const app = fastify({ logger: true });
 
-server.get('/ping', async (request, reply) => {
+async function startServer() {
+    await app.register(swagger, {
 
-    const { test }: any = request.query;
-    return `<h1>${test}<h1>`
+        openapi: {
+            info: {
+                title: 'My Fastify API',
+                description: 'API documentation for my Fastify application',
+                version: '1.0.0',
+            },
+            components: {
+                securitySchemes: {
+                    bearerAuth: {
+                        type: 'http',
+                        scheme: 'bearer',
+                        bearerFormat: 'JWT'
+                    },
+                    apikey: {
+                        type: 'apiKey',
+                        in: 'header',
+                        name: 'apikey',
+                    }
+                }
+            },
+            security: [
+                {
+                    bearerAuth: [],
+                    apikey: []
+                }
+            ]
+        },
+    });
 
-})
+    await app.register(swaggerUi, {
+        routePrefix: '/documentation',
+        uiConfig: {
+            docExpansion: 'none',
+            deepLinking: true,
+        },
+    });
 
-server.listen({ port: 8080 }, (err, address) => {
-    if (err) {
-        console.error(err)
-        process.exit(1)
+
+    app.register(routes, { prefix: '/v1/api' });
+    // app.get('/example/:userId', function (request, reply) {
+    //     const { userId }: any = request.params;
+    //     reply.code(200).send({ message: `Hello, ${userId}!` });
+    //     // return { message: 'Hello from Fastify!' };
+
+    // })
+
+    try {
+        await app.listen({ port: 3000 });
+        app.log.info(`Server listening on http://localhost:3000`);
+        app.log.info(`Swagger UI available at http://localhost:3000/documentation`);
+        process.exit(1);
+
+    } catch (err) {
+        app.log.error(err);
+        process.exit(1);
     }
-    console.log(`Server listening at ${address}`)
-})
+}
+
+startServer();
